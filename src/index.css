@@ -1,4 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+/* Self-hosted variable fonts: they ship with the app, so they work offline. */
+@import '@fontsource-variable/literata/opsz.css';
+@import '@fontsource-variable/literata/opsz-italic.css';
+@import '@fontsource-variable/plus-jakarta-sans/index.css';
 @import 'tailwindcss';
 
 /*
@@ -14,8 +17,8 @@
   --color-sage: #7b9e89;
   --color-paper: #fff8ec;
 
-  --font-serif: 'Literata', Georgia, serif;
-  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-serif: 'Literata Variable', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
 }
 
 :root {
