@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, toDayKey } from './dates'
-import { dueQueue, isDue, MIN_EASE, newReviewState, previewIntervals, review } from './sm2'
+import {
+  countIntroduced,
+  dailyQueue,
+  dueQueue,
+  EASY_FIRST_INTERVAL,
+  isDue,
+  MIN_EASE,
+  newReviewState,
+  previewIntervals,
+  review,
+} from './sm2'
 
 const TODAY = '2026-12-12'
 
@@ -46,6 +56,38 @@ describe('review', () => {
   })
 })
 
+describe('Easy on a new card', () => {
+  it('skips the 1-day step and keeps the 6-day step ahead of it', () => {
+    let s = review(newReviewState('e1', TODAY), 4, TODAY)
+    expect(s.interval).toBe(EASY_FIRST_INTERVAL)
+    s = review(s, 3, s.due)
+    expect(s.interval).toBe(6)
+  })
+})
+
+describe('dailyQueue', () => {
+  const reviewed = { ...newReviewState('old', TODAY), lastReviewed: '2026-12-01', repetitions: 2 }
+  const fresh = Array.from({ length: 15 }, (_, i) => newReviewState(`new${i}`, TODAY))
+
+  it('puts reviews first and caps new cards per day', () => {
+    const queue = dailyQueue([...fresh, reviewed], TODAY, 10)
+    expect(queue[0].entryId).toBe('old')
+    expect(queue).toHaveLength(11)
+  })
+
+  it('counts the cards first reviewed today', () => {
+    const done = review(fresh[0], 3, TODAY)
+    expect(done.introduced).toBe(TODAY)
+    expect(review(done, 3, done.due).introduced).toBe(TODAY)
+    expect(countIntroduced([done, reviewed, fresh[1]], TODAY)).toBe(1)
+  })
+
+  it('subtracts new cards already introduced today', () => {
+    expect(dailyQueue(fresh, TODAY, 10, 8)).toHaveLength(2)
+    expect(dailyQueue(fresh, TODAY, 10, 12)).toHaveLength(0)
+  })
+})
+
 describe('dueQueue', () => {
   it('returns due entries, most overdue first', () => {
     const states = [
@@ -60,7 +102,12 @@ describe('dueQueue', () => {
 
 describe('previewIntervals', () => {
   it('shows what each grade would schedule', () => {
-    expect(previewIntervals(newReviewState('e1', TODAY), TODAY)).toEqual({ 1: 1, 2: 1, 3: 1, 4: 1 })
+    expect(previewIntervals(newReviewState('e1', TODAY), TODAY)).toEqual({
+      1: 1,
+      2: 1,
+      3: 1,
+      4: EASY_FIRST_INTERVAL,
+    })
   })
 })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attachNotes, groupByBook, parseClippings, parseTitleLine } from './clippings'
+import { attachNotes, groupByBook, parseClippings, parseSeries, parseTitleLine } from './clippings'
 
 const SEP = '=========='
 
@@ -35,7 +35,7 @@ describe('parseClippings', () => {
   it('reads every block, stripping the BOM and CRLF line endings', () => {
     expect(skipped).toBe(0)
     expect(clippings).toHaveLength(4)
-    expect(clippings[0].title).toBe('The Way of Kings (The Stormlight Archive, Book 1)')
+    expect(clippings[0].title).toBe('The Way of Kings')
     expect(clippings[0].text).toBe(
       'Life before death. Strength before weakness. Journey before destination.',
     )
@@ -111,6 +111,32 @@ describe('parseTitleLine', () => {
   })
 })
 
+describe('parseSeries', () => {
+  it.each([
+    ['The Way of Kings (The Stormlight Archive, Book 1)', 'The Stormlight Archive', 1],
+    ['Mistborn (Mistborn #1)', 'Mistborn', 1],
+    ['A Clash of Kings (A Song of Ice and Fire Book 2)', 'A Song of Ice and Fire', 2],
+    [
+      'El temor de un hombre sabio (Crónica del asesino de reyes, Libro 2)',
+      'Crónica del asesino de reyes',
+      2,
+    ],
+    ['Dune (Dune Chronicles, Vol. 1)', 'Dune Chronicles', 1],
+  ])('reads %s', (raw, series, index) => {
+    expect(parseSeries(raw)).toMatchObject({ series, seriesIndex: index })
+  })
+
+  it('leaves titles without a series alone', () => {
+    expect(parseSeries('The Name of the Wind')).toEqual({ title: 'The Name of the Wind' })
+    expect(parseSeries('Piranesi (Hardcover)')).toEqual({ title: 'Piranesi (Hardcover)' })
+  })
+
+  it('reaches clippings and groups', () => {
+    const [first] = groupByBook(parseClippings(FILE).clippings)
+    expect(first).toMatchObject({ series: 'The Stormlight Archive', seriesIndex: 1 })
+  })
+})
+
 describe('attachNotes', () => {
   const { clippings } = parseClippings(FILE)
 
@@ -138,7 +164,7 @@ describe('groupByBook', () => {
   it('groups clippings by title and author in order of appearance', () => {
     const groups = groupByBook(parseClippings(FILE).clippings)
     expect(groups.map((g) => [g.title, g.clippings.length])).toEqual([
-      ['The Way of Kings (The Stormlight Archive, Book 1)', 2],
+      ['The Way of Kings', 2],
       ['The Name of the Wind', 2],
     ])
   })

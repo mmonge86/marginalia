@@ -15,6 +15,9 @@ export type ClippingKind = 'highlight' | 'note' | 'bookmark'
 export interface Clipping {
   title: string
   author?: string
+  /** Series parsed from the title, e.g. `(The Stormlight Archive, Book 1)`. */
+  series?: string
+  seriesIndex?: number
   kind: ClippingKind
   page?: number
   location?: { start: number; end: number }
@@ -63,7 +66,7 @@ function parseBlock(block: string): Clipping | null {
   while (lines.length && lines[0].trim() === '') lines.shift()
   if (lines.length < 2) return null
 
-  const { title, author } = parseTitleLine(lines[0].replace(/^﻿/, '').trim())
+  const { title, author, series, seriesIndex } = parseTitleLine(lines[0].replace(/^﻿/, '').trim())
   const meta = lines[1].trim()
   if (!title || !meta.startsWith('-')) return null
 
@@ -81,6 +84,8 @@ function parseBlock(block: string): Clipping | null {
   return {
     title,
     author,
+    series,
+    seriesIndex,
     kind,
     page,
     location,
@@ -90,13 +95,28 @@ function parseBlock(block: string): Clipping | null {
   }
 }
 
-/** `Title (Series #1) (Last, First)` → the last parenthesised group is the author. */
-export function parseTitleLine(line: string): { title: string; author?: string } {
+export interface TitleParts {
+  title: string
+  author?: string
+  series?: string
+  seriesIndex?: number
+}
+
+/** `Title (Series, Book 1) (Last, First)`: the last parenthesised group is the author. */
+export function parseTitleLine(line: string): TitleParts {
   const match = line.match(/^(.*)\s*\(([^()]+)\)\s*$/)
-  if (!match) return { title: line }
-  const title = match[1].trim()
-  if (!title) return { title: line }
-  return { title, author: normalizeAuthor(match[2].trim()) }
+  if (!match || !match[1].trim()) return { title: line }
+  return { ...parseSeries(match[1].trim()), author: normalizeAuthor(match[2].trim()) }
+}
+
+const SERIES_PATTERN =
+  /^(.*\S)\s*\(([^()]+?),?\s+(?:#|book\s+|bk\.?\s*|vol\.?\s*|volume\s+|libro\s+|tomo\s+)(\d+)\)$/i
+
+/** `The Way of Kings (The Stormlight Archive, Book 1)` → title, series and its index. */
+export function parseSeries(title: string): Omit<TitleParts, 'author'> {
+  const match = title.match(SERIES_PATTERN)
+  if (!match) return { title }
+  return { title: match[1].trim(), series: match[2].trim(), seriesIndex: Number(match[3]) }
 }
 
 function normalizeAuthor(author: string): string {
@@ -153,38 +173,44 @@ function dedupe(clippings: Clipping[]): Clipping[] {
  * Bookmarks carry no text and are dropped.
  */
 export function attachNotes(clippings: Clipping[]): ClippingWithNote[] {
-  const highlights: ClippingWithNote[] = clippings
-    .filter((c) => c.kind === 'highlight')
-    .map((c) => ({ ...c }))
-  const result: ClippingWithNote[] = [...highlights]
+  const copies = new Map<Clipping, ClippingWithNote>(
+    clippings.filter((c) => c.kind === 'highlight').map((c) => [c, { ...c }]),
+  )
+  const highlights = [...copies.values()]
+  const result: ClippingWithNote[] = []
 
-  for (const note of clippings.filter((c) => c.kind === 'note')) {
-    const at = note.location?.start
+  for (const clipping of clippings) {
+    if (clipping.kind === 'highlight') result.push(copies.get(clipping)!)
+    if (clipping.kind !== 'note') continue
+    const at = clipping.location?.start
     const target = highlights.find(
       (h) =>
-        h.title === note.title &&
+        h.title === clipping.title &&
         h.location !== undefined &&
         at !== undefined &&
         at >= h.location.start &&
         at <= h.location.end &&
         h.note === undefined,
     )
-    if (target) target.note = note.text
-    else result.push(note)
+    if (target) target.note = clipping.text
+    else result.push(clipping)
   }
   return result
 }
 
 /** Group clippings by book, keeping the order books first appear in. */
-export function groupByBook<T extends Clipping>(
-  clippings: T[],
-): { title: string; author?: string; clippings: T[] }[] {
-  const groups = new Map<string, { title: string; author?: string; clippings: T[] }>()
+export interface ClippingGroup<T extends Clipping> extends TitleParts {
+  clippings: T[]
+}
+
+export function groupByBook<T extends Clipping>(clippings: T[]): ClippingGroup<T>[] {
+  const groups = new Map<string, ClippingGroup<T>>()
   for (const clipping of clippings) {
     const id = `${clipping.title}|${clipping.author ?? ''}`
     let group = groups.get(id)
     if (!group) {
-      group = { title: clipping.title, author: clipping.author, clippings: [] }
+      const { title, author, series, seriesIndex } = clipping
+      group = { title, author, series, seriesIndex, clippings: [] }
       groups.set(id, group)
     }
     group.clippings.push(clipping)

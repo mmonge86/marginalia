@@ -42,4 +42,6 @@ export interface ReviewState {
   /** Local calendar day (YYYY-MM-DD) the entry is due. */
   due: string
   lastReviewed?: string
+  /** Day of the first review, to cap how many new cards Daily Recall shows per day. */
+  introduced?: string
 }
