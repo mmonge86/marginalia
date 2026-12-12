@@ -81,6 +81,23 @@ describe('Kindle import', () => {
     const again = plan(await repo.importedKeys())
     expect(again).toMatchObject({ entries: [], duplicates: 1 })
   })
+
+  it('undoes an import without touching what was there before', async () => {
+    const book = await repo.addBook({ title: 'Dune' })
+    await repo.addEntry({ bookId: book.id, type: 'quote', text: 'x' })
+    let id = 0
+    const plan = planImport(attachNotes(parseClippings(FILE).clippings), {
+      existingBooks: [book],
+      existingKeys: new Set(),
+      now: day,
+      newId: () => `p${++id}`,
+    })
+    await repo.applyImport(plan)
+    await repo.removeImport(plan)
+    expect([await db.books.count(), await db.entries.count(), await db.reviews.count()]).toEqual([
+      1, 1, 1,
+    ])
+  })
 })
 
 describe('reviews', () => {

@@ -18,6 +18,8 @@ export interface Entry {
   id: string
   bookId: string
   type: EntryType
+  /** Heading for lore, characters, lessons and moments ("Allomancy", "Vin"). */
+  title?: string
   text: string
   note?: string
   /** Who said it, for quotes; drives the "who said this?" recall prompt. */

@@ -102,6 +102,16 @@ export function createRepository(db: MarginaliaDB, clock: Clock) {
       })
     },
 
+    /** Undo for an import: removes exactly the books and entries it added. */
+    async removeImport(plan: ImportPlan): Promise<void> {
+      const entryIds = plan.entries.map((e) => e.id)
+      await db.transaction('rw', all, async () => {
+        await db.reviews.bulkDelete(entryIds)
+        await db.entries.bulkDelete(entryIds)
+        await db.books.bulkDelete(plan.books.map((b) => b.id))
+      })
+    },
+
     async recordReview(entryId: string, grade: Grade): Promise<ReviewState> {
       const today = clock.today()
       return db.transaction('rw', db.reviews, async () => {

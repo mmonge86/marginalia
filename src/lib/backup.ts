@@ -60,6 +60,7 @@ function isEntry(v: unknown): v is Entry {
     isString(v.bookId) &&
     ENTRY_TYPES.includes(v.type as EntryType) &&
     isString(v.text) &&
+    optional(v.title, isString) &&
     (v.source === 'manual' || v.source === 'kindle') &&
     isString(v.createdAt) &&
     optional(v.chapter, isNumber) &&
