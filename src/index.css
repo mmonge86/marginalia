@@ -1,0 +1,14 @@
+@import url('https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=Plus+Jakarta+Sans:wght@400..700&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --color-night: #0e1428;
+  --color-lamp: #ffb65e;
+  --color-cream: #ffe9be;
+  --color-clay: #d95d39;
+  --color-sage: #7b9e89;
+  --color-paper: #fff8ec;
+
+  --font-serif: 'Literata', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
