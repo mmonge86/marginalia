@@ -7,18 +7,13 @@ import {
   type ClippingGroup,
   type ClippingWithNote,
 } from '../lib/clippings'
-import { planImport } from '../lib/importPlan'
+import { planImport, type ImportPlan } from '../lib/importPlan'
 
 export interface ImportPreview {
   groups: ClippingGroup<ClippingWithNote>[]
   /** Keys already on the shelf: shown greyed out and unticked. */
   alreadyImported: ReadonlySet<string>
   skipped: number
-}
-
-export interface ImportResult {
-  books: number
-  entries: number
 }
 
 /**
@@ -41,8 +36,8 @@ export function useKindleImport() {
     setPreview({ groups: groupByBook(attachNotes(clippings)), alreadyImported, skipped })
   }
 
-  async function apply(selectedKeys: ReadonlySet<string>): Promise<ImportResult> {
-    if (!preview) return { books: 0, entries: 0 }
+  async function apply(selectedKeys: ReadonlySet<string>): Promise<ImportPlan | null> {
+    if (!preview) return null
     const selected = preview.groups
       .flatMap((g) => g.clippings)
       .filter((c) => selectedKeys.has(c.key))
@@ -54,7 +49,7 @@ export function useKindleImport() {
     })
     await repository.applyImport(plan)
     setPreview(null)
-    return { books: plan.books.length, entries: plan.entries.length }
+    return plan
   }
 
   return { preview, error, load, apply, cancel: () => setPreview(null) }
